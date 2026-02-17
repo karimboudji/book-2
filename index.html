@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BookReader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink:        #0D0F14;
+  --ink-mid:    #3A3D45;
+  --ink-soft:   #8A8D96;
+  --rule:       #E4E5E9;
+  --page:       #F7F7F9;
+  --white:      #FFFFFF;
+  --hi:         #1A6DFF;
+  --hi-soft:    #EEF4FF;
+  --hi-dark:    #0047CC;
+  --tag:        #F0F0F3;
+
+  --font-head:  'Syne', sans-serif;
+  --font-body:  'DM Sans', sans-serif;
+
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+
+  --ease: cubic-bezier(.22,.68,0,1.2);
+}
+
+html, body { height: 100%; }
+body {
+  font-family: var(--font-body);
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════
+   UPLOAD SCREEN
+═══════════════════════════════════════════ */
+#upload-screen {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--page);
+  transition: opacity .4s ease, transform .4s ease;
+}
+#upload-screen.hidden {
+  opacity: 0; pointer-events: none; transform: scale(.97);
+}
+
+.upload-wrap {
+  width: 100%; max-width: 480px;
+  padding: 24px;
+}
+
+.upload-logo {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 52px;
+}
+.upload-logo-mark {
+  width: 32px; height: 32px;
+  background: var(--ink);
+  border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+}
+.upload-logo-mark svg { width: 18px; height: 18px; fill: white; }
+.upload-logo-text {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+
+.upload-eyebrow {
+  font-family: var(--font-head);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--hi);
+  margin-bottom: 14px;
+}
+.upload-heading {
+  font-family: var(--font-head);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  color: var(--ink);
+  margin-bottom: 16px;
+}
+.upload-heading em { font-style: normal; color: var(--hi); }
+.upload-sub {
+  font-size: .92rem;
+  color: var(--ink-soft);
+  line-height: 1.65;
+  margin-bottom: 36px;
+  font-weight: 300;
+}
+
+.drop-zone {
+  border: 2px dashed var(--rule);
+  border-radius: var(--r-xl);
+  padding: 40px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .2s, background .2s;
+  background: var(--white);
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.over {
+  border-color: var(--hi);
+  background: var(--hi-soft);
+}
+.drop-icon {
+  width: 52px; height: 52px;
+  background: var(--tag);
+  border-radius: var(--r-md);
+  display: grid; place-items: center;
+  margin: 0 auto 16px;
+  font-size: 24px;
+  transition: transform .25s var(--ease), background .2s;
+}
+.drop-zone:hover .drop-icon { transform: scale(1.1) translateY(-2px); background: var(--hi-soft); }
+.drop-zone h3 {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.drop-zone p {
+  font-size: .82rem;
+  color: var(--ink-soft);
+  font-weight: 300;
+}
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+
+.upload-cta {
+  margin-top: 16px;
+  width: 100%;
+  padding: 14px;
+  background: var(--ink);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-md);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: .92rem;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: background .2s, transform .2s var(--ease);
+  position: relative; overflow: hidden;
+}
+.upload-cta::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.08) 50%, transparent 100%);
+  transform: translateX(-100%);
+  transition: transform .4s ease;
+}
+.upload-cta:hover { background: var(--hi); transform: translateY(-1px); }
+.upload-cta:hover::after { transform: translateX(100%); }
+.upload-cta:active { transform: translateY(0); }
+
+#file-input-cta { display: none; }
+
+/* ═══════════════════════════════════════════
+   MAIN READER LAYOUT
+═══════════════════════════════════════════ */
+#reader {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+#reader.visible { opacity: 1; }
+
+/* ── TOP BAR ── */
+.topbar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: var(--white);
+  border-bottom: 1px solid var(--rule);
+  gap: 12px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.topbar-logo {
+  display: flex; align-items: center; gap: 8px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.topbar-logo-mark {
+  width: 26px; height: 26px;
+  background: var(--ink);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.topbar-logo-mark svg { width: 14px; height: 14px; fill: white; }
+.topbar-logo-text {
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: .88rem;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+
+.topbar-divider { width: 1px; height: 20px; background: var(--rule); flex-shrink: 0; }
+
+.book-name {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: .86rem;
+  color: var(--ink-mid);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+  flex: 1;
+}
+
+.topbar-right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 6px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 32px; height: 32px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--white);
+  display: grid; place-items: center;
+  cursor: pointer;
+  color: var(--ink-mid);
+  font-size: 13px;
+  transition: background .15s, border-color .15s, color .15s, transform .15s var(--ease);
+}
+.icon-btn:hover {
+  background: var(--hi-soft);
+  border-color: var(--hi);
+  color: var(--hi);
+  transform: scale(1.07);
+}
+.icon-btn:active { transform: scale(.96); }
+.icon-btn svg { width: 15px; height: 15px; }
+
+.upload-new-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--rule);
+  background: var(--white);
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: .78rem;
+  color: var(--ink-mid);
+  cursor: pointer;
+  letter-spacing: .01em;
+  display: flex; align-items: center; gap: 5px;
+  transition: all .15s;
+}
+.upload-new-btn:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+#file-input-new { display: none; }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  background: var(--white);
+  border-bottom: 1px solid var(--rule);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.toolbar-group { display: flex; align-items: center; gap: 3px; }
+.toolbar-sep { width: 1px; height: 18px; background: var(--rule); margin: 0 8px; }
+
+.t-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: var(--font-head);
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--ink-mid);
+  cursor: pointer;
+  display: flex; align-items: center; gap: 5px;
+  transition: background .14s, border-color .14s, color .14s;
+  white-space: nowrap;
+}
+.t-btn:hover { background: var(--tag); color: var(--ink); }
+.t-btn:active { background: var(--rule); }
+.t-btn.primary {
+  background: var(--hi-soft);
+  border-color: #C5D9FF;
+  color: var(--hi);
+}
+.t-btn.primary:hover { background: var(--hi); color: white; border-color: var(--hi); }
+
+.t-btn svg { width: 13px; height: 13px; }
+
+.page-jumper {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--font-head);
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.page-jumper input {
+  width: 40px;
+  text-align: center;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  font-family: var(--font-head);
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--white);
+  outline: none;
+  transition: border-color .15s;
+}
+.page-jumper input:focus { border-color: var(--hi); }
+
+.zoom-display {
+  font-family: var(--font-head);
+  font-size: .75rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  min-width: 36px;
+  text-align: center;
+}
+
+.toolbar-right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 6px;
+}
+
+/* progress pill */
+.progress-pill {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 10px 4px 8px;
+  background: var(--tag);
+  border-radius: 99px;
+  font-family: var(--font-head);
+  font-size: .7rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.progress-track {
+  width: 64px; height: 4px;
+  background: var(--rule);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  background: var(--hi);
+  border-radius: 99px;
+  width: 0%;
+  transition: width .4s ease;
+}
+
+/* ── BODY ── */
+.reader-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  background: var(--white);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width .3s var(--ease), min-width .3s var(--ease), opacity .3s ease;
+}
+.sidebar.collapsed {
+  width: 0; min-width: 0; opacity: 0; pointer-events: none;
+}
+
+.sidebar-head {
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.sidebar-head h4 {
+  font-family: var(--font-head);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.pages-scroller {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.pages-scroller::-webkit-scrollbar { width: 4px; }
+.pages-scroller::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 9px; }
+
+.page-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background .14s;
+  border: 1px solid transparent;
+}
+.page-item:hover { background: var(--tag); }
+.page-item.active {
+  background: var(--hi-soft);
+  border-color: #C5D9FF;
+}
+.page-num-badge {
+  width: 24px; height: 24px; min-width: 24px;
+  border-radius: 5px;
+  background: var(--tag);
+  display: grid; place-items: center;
+  font-family: var(--font-head);
+  font-size: .7rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  transition: background .14s, color .14s;
+}
+.page-item.active .page-num-badge {
+  background: var(--hi);
+  color: white;
+}
+.page-label {
+  font-size: .8rem;
+  font-weight: 400;
+  color: var(--ink-mid);
+  font-family: var(--font-body);
+}
+
+/* ── CANVAS AREA ── */
+.canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 32px;
+  background: #DCDEE3;
+  position: relative;
+}
+.canvas-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.canvas-wrap::-webkit-scrollbar-track { background: transparent; }
+.canvas-wrap::-webkit-scrollbar-thumb { background: #B0B3BB; border-radius: 9px; }
+
+#pdf-canvas {
+  display: block;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12), 0 16px 48px rgba(0,0,0,.18);
+  background: white;
+  max-width: 100%;
+  transition: opacity .25s ease;
+}
+#pdf-canvas.loading { opacity: 0; }
+
+/* page-turn arrows */
+.nav-arrow {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px; height: 40px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  display: grid; place-items: center;
+  cursor: pointer;
+  z-index: 50;
+  transition: all .2s var(--ease);
+  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+}
+.nav-arrow:hover {
+  background: var(--hi);
+  border-color: var(--hi);
+  color: white;
+  transform: translateY(-50%) scale(1.08);
+  box-shadow: 0 4px 20px rgba(26,109,255,.35);
+}
+.nav-arrow:active { transform: translateY(-50%) scale(.96); }
+.nav-arrow svg { width: 16px; height: 16px; }
+#prev-arrow { left: 12px; }
+#next-arrow { right: 12px; }
+.nav-arrow.hidden { opacity: 0; pointer-events: none; }
+
+/* ── LOADING SHIMMER ── */
+#loader {
+  display: none;
+  position: fixed; inset: 0;
+  background: var(--page);
+  z-index: 300;
+  align-items: center; justify-content: center; flex-direction: column; gap: 20px;
+}
+#loader.show { display: flex; }
+.loader-ring {
+  width: 44px; height: 44px;
+  border: 3px solid var(--rule);
+  border-top-color: var(--hi);
+  border-radius: 50%;
+  animation: spin .65s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text {
+  font-family: var(--font-head);
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: .02em;
+}
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(12px);
+  background: var(--ink); color: white;
+  padding: 10px 20px;
+  border-radius: 99px;
+  font-family: var(--font-head);
+  font-size: .8rem; font-weight: 600;
+  white-space: nowrap;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity .25s ease, transform .25s ease;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── EMPTY STATE (no pages) ── */
+.empty-page-list {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: .8rem;
+  font-weight: 300;
+  line-height: 1.6;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 700px) {
+  .sidebar { display: none; }
+  .canvas-wrap { padding: 16px; }
+  .book-name { max-width: 130px; }
+  #prev-arrow { left: 4px; }
+  #next-arrow { right: 4px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="loader-ring"></div>
+  <div class="loader-text">Loading book…</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════
+     UPLOAD SCREEN
+══════════════════════════════ -->
+<div id="upload-screen">
+  <div class="upload-wrap">
+    <div class="upload-logo">
+      <div class="upload-logo-mark">
+        <svg viewBox="0 0 20 20"><path d="M4 3h8l4 4v10a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1zM4 3v1m8 0v4h4"/></svg>
+      </div>
+      <span class="upload-logo-text">BookReader</span>
+    </div>
+
+    <p class="upload-eyebrow">Your classroom, your book</p>
+    <h1 class="upload-heading">Read smarter,<br/><em>learn faster.</em></h1>
+    <p class="upload-sub">Upload your official textbook PDF and start reading instantly — clean, distraction-free, right in your browser.</p>
+
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" accept=".pdf" id="file-input-drop"/>
+      <div class="drop-icon">📄</div>
+      <h3>Drop your PDF here</h3>
+      <p>or click to browse files</p>
+    </div>
+
+    <button class="upload-cta" onclick="document.getElementById('file-input-cta').click()">
+      Choose PDF file
+    </button>
+    <input type="file" accept=".pdf" id="file-input-cta"/>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     READER
+══════════════════════════════ -->
+<div id="reader">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <a href="#" class="topbar-logo" onclick="return false">
+      <div class="topbar-logo-mark">
+        <svg viewBox="0 0 20 20" fill="white"><path d="M4 3h8l4 4v10a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg>
+      </div>
+      <span class="topbar-logo-text">BookReader</span>
+    </a>
+    <div class="topbar-divider"></div>
+    <span class="book-name" id="book-name">—</span>
+    <div class="topbar-right">
+      <label class="upload-new-btn" title="Upload a new book">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" width="13" height="13"><path d="M8 10V3M5 6l3-3 3 3M3 12h10"/></svg>
+        New book
+        <input type="file" accept=".pdf" id="file-input-new"/>
+      </label>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="t-btn" id="sidebar-toggle-btn" title="Toggle pages panel">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2" width="12" height="12" rx="2"/><line x1="6" y1="2" x2="6" y2="14"/></svg>
+        Pages
+      </button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="t-btn" id="prev-btn" title="Previous page (←)">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="10,3 5,8 10,13"/></svg>
+        Prev
+      </button>
+      <div class="page-jumper">
+        <input type="number" id="page-input" value="1" min="1"/>
+        <span>/ <strong id="total-pages-lbl">—</strong></span>
+      </div>
+      <button class="t-btn" id="next-btn" title="Next page (→)">
+        Next
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="6,3 11,8 6,13"/></svg>
+      </button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="t-btn" id="zoom-out-btn">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/><line x1="5" y1="7" x2="9" y2="7"/></svg>
+      </button>
+      <span class="zoom-display" id="zoom-lbl">100%</span>
+      <button class="t-btn" id="zoom-in-btn">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/><line x1="7" y1="5" x2="7" y2="9"/><line x1="5" y1="7" x2="9" y2="7"/></svg>
+      </button>
+      <button class="t-btn" id="fit-btn" title="Fit to width">Fit</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <button class="t-btn" id="fullscreen-btn" title="Fullscreen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="1,5 1,1 5,1"/><polyline points="11,1 15,1 15,5"/><polyline points="15,11 15,15 11,15"/><polyline points="5,15 1,15 1,11"/></svg>
+      Fullscreen
+    </button>
+
+    <div class="toolbar-right">
+      <div class="progress-pill" id="progress-pill" style="display:none;">
+        <div class="progress-track">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <span id="progress-lbl">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div class="reader-body">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <h4>Contents</h4>
+      </div>
+      <div class="pages-scroller" id="pages-scroller">
+        <div class="empty-page-list">Pages will appear here once your book is loaded.</div>
+      </div>
+    </aside>
+
+    <!-- Canvas -->
+    <div class="canvas-wrap" id="canvas-wrap">
+      <canvas id="pdf-canvas"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<!-- Nav arrows (floating) -->
+<button class="nav-arrow hidden" id="prev-arrow" title="Previous page">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="10,3 5,8 10,13"/></svg>
+</button>
+<button class="nav-arrow hidden" id="next-arrow" title="Next page">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,3 11,8 6,13"/></svg>
+</button>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── State ────────────────────────────────────────────
+let pdf       = null;
+let curPage   = 1;
+let numPages  = 0;
+let scale     = 1.4;
+let fitMode   = false;
+let rendering = false;
+let sidebarOpen = true;
+
+const ZOOM_STEPS = [.5,.6,.7,.8,.9,1,1.1,1.2,1.4,1.6,1.8,2,2.4,2.8,3.2];
+let zoomIdx = 8; // 1.4
+
+// ── DOM ──────────────────────────────────────────────
+const uploadScreen  = document.getElementById('upload-screen');
+const readerEl      = document.getElementById('reader');
+const canvas        = document.getElementById('pdf-canvas');
+const ctx           = canvas.getContext('2d');
+const loaderEl      = document.getElementById('loader');
+const toastEl       = document.getElementById('toast');
+const bookNameEl    = document.getElementById('book-name');
+const totalPagesLbl = document.getElementById('total-pages-lbl');
+const pageInputEl   = document.getElementById('page-input');
+const zoomLbl       = document.getElementById('zoom-lbl');
+const progressBar   = document.getElementById('progress-bar');
+const progressLbl   = document.getElementById('progress-lbl');
+const progressPill  = document.getElementById('progress-pill');
+const pagesScroller = document.getElementById('pages-scroller');
+const sidebarEl     = document.getElementById('sidebar');
+const prevArrow     = document.getElementById('prev-arrow');
+const nextArrow     = document.getElementById('next-arrow');
+
+// ── Load PDF ─────────────────────────────────────────
+async function loadPDF(file) {
+  if (!file || file.type !== 'application/pdf') {
+    showToast('Please choose a valid PDF file.');
+    return;
+  }
+  loaderEl.classList.add('show');
+  uploadScreen.classList.add('hidden');
+
+  const buf = await file.arrayBuffer();
+  pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  numPages = pdf.numPages;
+
+  totalPagesLbl.textContent = numPages;
+  pageInputEl.max = numPages;
+  bookNameEl.textContent = file.name.replace(/\.pdf$/i, '');
+
+  buildSidebar();
+  progressPill.style.display = 'flex';
+  readerEl.classList.add('visible');
+
+  curPage = 1;
+  await renderPage(1);
+
+  loaderEl.classList.remove('show');
+  showToast('Book ready — happy reading!');
+}
+
+// ── Render ───────────────────────────────────────────
+let renderTask = null;
+async function renderPage(n) {
+  if (!pdf || rendering) return;
+  rendering = true;
+  canvas.classList.add('loading');
+
+  const page = await pdf.getPage(n);
+
+  let useScale = scale;
+  if (fitMode) {
+    const vp0 = page.getViewport({ scale: 1 });
+    const available = document.getElementById('canvas-wrap').clientWidth - 64;
+    useScale = available / vp0.width;
+  }
+
+  const vp = page.getViewport({ scale: useScale });
+  canvas.width  = vp.width;
+  canvas.height = vp.height;
+
+  if (renderTask) { renderTask.cancel(); }
+  renderTask = page.render({ canvasContext: ctx, viewport: vp });
+
+  try {
+    await renderTask.promise;
+  } catch(e) {
+    if (e.name !== 'RenderingCancelledException') console.warn(e);
+  }
+
+  curPage = n;
+  pageInputEl.value = n;
+  updateProgress();
+  highlightSidebar(n);
+  updateArrows();
+  canvas.classList.remove('loading');
+  rendering = false;
+}
+
+// ── Progress & sidebar ────────────────────────────────
+function updateProgress() {
+  const pct = Math.round((curPage / numPages) * 100);
+  progressBar.style.width = pct + '%';
+  progressLbl.textContent = pct + '%';
+}
+
+function buildSidebar() {
+  pagesScroller.innerHTML = '';
+  for (let i = 1; i <= numPages; i++) {
+    const el = document.createElement('div');
+    el.className = 'page-item';
+    el.dataset.p = i;
+    el.innerHTML = `<div class="page-num-badge">${i}</div><div class="page-label">Page ${i}</div>`;
+    el.addEventListener('click', () => renderPage(i));
+    pagesScroller.appendChild(el);
+  }
+}
+
+function highlightSidebar(n) {
+  document.querySelectorAll('.page-item').forEach(el => {
+    el.classList.toggle('active', +el.dataset.p === n);
+  });
+  const active = pagesScroller.querySelector('.page-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function updateArrows() {
+  prevArrow.classList.toggle('hidden', curPage <= 1);
+  nextArrow.classList.toggle('hidden', curPage >= numPages);
+}
+
+// ── Controls ──────────────────────────────────────────
+document.getElementById('prev-btn').onclick = prevPage;
+document.getElementById('next-btn').onclick = nextPage;
+prevArrow.onclick = prevPage;
+nextArrow.onclick = nextPage;
+
+function prevPage() { if (curPage > 1) renderPage(curPage - 1); }
+function nextPage() { if (curPage < numPages) renderPage(curPage + 1); }
+
+pageInputEl.addEventListener('change', () => {
+  const v = Math.min(Math.max(1, +pageInputEl.value), numPages);
+  renderPage(v);
+});
+
+// Zoom
+document.getElementById('zoom-in-btn').onclick = () => {
+  fitMode = false;
+  if (zoomIdx < ZOOM_STEPS.length - 1) { zoomIdx++; applyZoom(); }
+};
+document.getElementById('zoom-out-btn').onclick = () => {
+  fitMode = false;
+  if (zoomIdx > 0) { zoomIdx--; applyZoom(); }
+};
+document.getElementById('fit-btn').onclick = () => {
+  fitMode = true;
+  zoomLbl.textContent = 'Fit';
+  renderPage(curPage);
+};
+function applyZoom() {
+  scale = ZOOM_STEPS[zoomIdx];
+  zoomLbl.textContent = Math.round(scale * 100) + '%';
+  renderPage(curPage);
+}
+
+// Sidebar toggle
+document.getElementById('sidebar-toggle-btn').onclick = () => {
+  sidebarOpen = !sidebarOpen;
+  sidebarEl.classList.toggle('collapsed', !sidebarOpen);
+};
+
+// Fullscreen
+document.getElementById('fullscreen-btn').onclick = () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+};
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (!pdf) return;
+  if (['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextPage();
+  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  prevPage();
+});
+
+// ── File inputs ───────────────────────────────────────
+function handleFile(file) { if (file) loadPDF(file); }
+
+document.getElementById('file-input-drop').onchange  = e => handleFile(e.target.files[0]);
+document.getElementById('file-input-cta').onchange   = e => handleFile(e.target.files[0]);
+document.getElementById('file-input-new').onchange   = e => handleFile(e.target.files[0]);
+
+// Drag & drop on drop zone
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('over');
+  handleFile(e.dataTransfer.files[0]);
+});
+
+// Drag & drop anywhere
+document.body.addEventListener('dragover', e => e.preventDefault());
+document.body.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f?.type === 'application/pdf') loadPDF(f);
+});
+
+// ── Toast ─────────────────────────────────────────────
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
